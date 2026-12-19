@@ -1,0 +1,63 @@
+# The Punisher: gptokeyb mapping (the game knows only keyboard and mouse).
+# gptokeyb does not accept a comment on a value line: comments on their own lines only.
+#
+# The game's default keys (a new profile): fire Ctrl / left mouse, alt fire / throw Z / right mouse, reload R,
+# pickup weapon G, next weapon T, pistol 1, rifle 2, fine aim F, quick kill Q, grab / use E, release held N,
+# jump / dodge Space, crouch C, slaughter mode Tab, move WASD or arrows, pause Esc.
+#
+# The layout follows today's third-person shooters (fire and aim on the triggers, next weapon on R1, reload on the
+# left face button, jump on the bottom one).
+#
+# Face buttons, named by position (PlayStation names): a = right (circle), b = bottom (cross), x = top (triangle),
+# y = left (square). On the R36S pads gptokeyb sees shoulders and triggers swapped (the physical L1 arrives as l2,
+# the physical R2 as r1, and so on): the names below are gptokeyb's, the comments the physical buttons.
+
+# Start: pause menu, and back in the menus
+start = esc
+# Select: F12, the port's screenshot key (a PNG in ports/punisher/shots/). Select+Start quits.
+back = f12
+
+# circle: Return, confirm in the menus; the launcher's PUNISHER_KEYALIAS=Return=E also makes it Grab / Use
+a = enter
+# cross: jump / dodge
+b = space
+# square: reload
+y = r
+# triangle: pick up weapon
+x = g
+
+# physical L2: alt fire / aim / throw (right mouse button)
+l1 = mouse_right
+# physical R2: fire (left mouse button)
+r1 = mouse_left
+# physical L1: quick kill
+l2 = q
+# physical R1: next weapon
+r2 = t
+
+# L3 (left stick click): crouch
+l3 = c
+# R3 (right stick click): fine aim
+r3 = f
+
+# d-pad: slaughter mode, release held, pistol, rifle
+up = tab
+down = n
+left = 1
+right = 2
+
+# left stick: movement as the arrow keys (the game's second binding for moving; they also move in the menus)
+left_analog_up = up
+left_analog_down = down
+left_analog_left = left
+left_analog_right = right
+
+# right stick: the camera, as mouse movement. Every mouse_delay ms gptokeyb moves the mouse by the stick value (past
+# the deadzone) divided by mouse_scale (defaults 16 and 512): higher values are slower.
+right_analog_up = mouse_movement_up
+right_analog_down = mouse_movement_down
+right_analog_left = mouse_movement_left
+right_analog_right = mouse_movement_right
+mouse_scale = 4096
+mouse_delay = 32
+deadzone = 3000

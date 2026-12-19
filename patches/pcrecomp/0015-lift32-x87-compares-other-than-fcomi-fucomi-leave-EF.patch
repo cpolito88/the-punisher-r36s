@@ -1,0 +1,108 @@
+From fbe8e5a9be179e240e12d442c3e4050119a08e5b Mon Sep 17 00:00:00 2001
+From: cpolito88 <53944132+cpolito88@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 23:28:19 +0100
+Subject: [PATCH] lift32: x87 compares other than fcomi/fucomi leave EFLAGS
+ alone
+
+fcom, fcomp, fcompp, fucom, fucomp, fucompp and ftst write only the x87
+condition codes; the program reads them through fnstsw (+ test/sahf),
+which already build real values. They also set the 'fcom' flag state, so
+a compare that MSVC scheduled between `test ah, 0x41` and its jcc made
+the jcc read that compare instead of the test:
+
+    fcomp [x]; fnstsw ax; fcomp [y]; test ah, 0x41; fnstsw ax; fcomp [z]; jne
+
+In The Punisher that is the frustum's corner choice from the signs of a
+plane normal (sub_0051E090): with the camera tilted down, whole rooms of
+the level were culled. fcomip/fucomip still write ZF/PF/CF. Two difftest
+cases cover the interleaving; 248/248 cases match hardware.
+---
+ tools/lift/difftest.py |  9 +++++++++
+ tools/lift/lift32.py   | 31 +++++++++++++++++++------------
+ 2 files changed, 28 insertions(+), 12 deletions(-)
+
+diff --git a/tools/lift/difftest.py b/tools/lift/difftest.py
+index 9a363df..38d1a34 100644
+--- a/tools/lift/difftest.py
++++ b/tools/lift/difftest.py
+@@ -158,6 +158,15 @@ CASES = [
+          mem={SCRATCH: struct.pack('<ff', -0.5, 0.0)}, undef=('AF',), joins=(10,)),
+     Case('fpu.lt-zero-parity-join-pos', bytes.fromhex('d906d85e04dfe0f6c4050f9ac1'),
+          mem={SCRATCH: struct.pack('<ff', 0.5, 0.0)}, undef=('AF',), joins=(10,)),
++    # fld [esi]; fcomp [esi+4]; fnstsw ax; fld [esi+8]; test ah, 0x41;
++    # fcomp [esi+4]; setne cl -- MSVC schedules the next compare between the
++    # test and its jcc. fcomp writes no EFLAGS, so setne reads the test of the
++    # first compare; it used to read the second compare (The Punisher's
++    # frustum corner choice, sub_0051E090).
++    Case('fpu.fcomp-between-test-and-jcc', bytes.fromhex('d906d85e04dfe0d94608f6c441d85e040f95c1'),
++         mem={SCRATCH: struct.pack('<fff', 1.0, 0.0, -1.0)}, undef=('AF',)),
++    Case('fpu.fcomp-between-test-and-jcc-2', bytes.fromhex('d906d85e04dfe0d94608f6c441d85e040f95c1'),
++         mem={SCRATCH: struct.pack('<fff', -1.0, 0.0, 1.0)}, undef=('AF',)),
+     Case('fpu.push', bytes.fromhex('d9e8')),                       # fld1
+     Case('fpu.push-twice', bytes.fromhex('d9e8d9e8')),             # fld1; fld1
+     Case('fpu.push-pop', bytes.fromhex('d9e8ddd8')),               # fld1; fstp st(0)
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 1cd9bf5..2f029d7 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1685,16 +1685,28 @@ class Lifter:
+         # compare never ran (so _fpu_cmp kept its last value) and its two pops
+         # never happened, leaking two x87 slots per call. The Movies has 3,244
+         # of them; its audio code read every position/length ratio as 1.0.
+-        elif m in ('fcomip', 'fucomip', 'fcompp', 'fucompp'):
++        #
++        # Only fcomi/fcomip/fucomi/fucomip write EFLAGS (ZF, PF, CF). fcom, fcomp,
++        # fcompp, fucom* and ftst write the x87 condition codes alone; the program
++        # reads them with fnstsw (+ test/sahf), which build real values. These
++        # compares used to set the 'fcom' flag state too, and MSVC schedules them
++        # between a `test ah, ...` and its jcc:
++        #     fcomp [x]; fnstsw ax; fcomp [y]; test ah, 0x41; fnstsw ax; fcomp [z]; jne
++        # The jne then read z's compare instead of the test of x. In The Punisher
++        # that is the frustum's corner choice (sign of each plane normal component,
++        # sub_0051E090): with the camera tilted down whole rooms of the level were
++        # culled. 4,833 such compares in that binary.
++        elif m in ('fcomip', 'fucomip'):
+             lines.append(f"_fpu_cmp = FPU_CMP(_st[0], _st[1]); {comment}")
+-            if m in ('fcompp', 'fucompp'):
+-                lines.append(f"fp_pop(); fp_pop();")
+-            else:
+-                lines.append(f"fp_pop();")
++            lines.append(f"fp_pop();")
+             lines.append("_flag_a = (uint32_t)_fpu_cmp; _flag_b = 0;")
+             self._flag_state = ('fcom', '_fpu_cmp')
+             self._flag_seq += 1
+ 
++        elif m in ('fcompp', 'fucompp'):
++            lines.append(f"_fpu_cmp = FPU_CMP(_st[0], _st[1]); {comment}")
++            lines.append(f"fp_pop(); fp_pop();")
++
+         elif m in ('fcom', 'fcomp', 'fucom', 'fucomp'):
+             if ops:
+                 src = self._fmt_fpu_src(ops)
+@@ -1703,9 +1715,6 @@ class Lifter:
+                 lines.append(f"_fpu_cmp = FPU_CMP(_st[0], _st[1]); {comment}")
+             if m in ('fcomp', 'fucomp'):
+                 lines.append(f"fp_pop();")
+-            lines.append("_flag_a = (uint32_t)_fpu_cmp; _flag_b = 0;")
+-            self._flag_state = ('fcom', '_fpu_cmp')
+-            self._flag_seq += 1
+ 
+         elif m == 'fnstsw' or m == 'fstsw':
+             # The x87 status word, built from the last compare.
+@@ -1815,11 +1824,9 @@ class Lifter:
+             lines.append(f"SET_LO8(eax, MEM8(ebx + LO8(eax))); {comment}")
+ 
+         elif m == 'ftst':
+-            # Compare ST(0) with 0.0. Same -1/0/1 convention as fcom, which is
+-            # what the flag-consumer path already reads.
++            # Compare ST(0) with 0.0. Same -1/0/1 convention as fcom; like fcom it
++            # writes only the condition codes (read through fnstsw), not EFLAGS.
+             lines.append(f"_fpu_cmp = FPU_CMP(_st[0], 0.0); {comment}")
+-            self._flag_state = ('fcom', '_fpu_cmp')
+-            self._flag_seq += 1
+ 
+         elif m == 'fldl2e':
+             lines.append(f"fp_push(1.4426950408889634); /* log2(e) */ {comment}")
+-- 
+2.56.1
+

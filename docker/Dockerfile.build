@@ -1,0 +1,39 @@
+# Build image for the R36S port of The Punisher: lifting and aarch64 cross-compilation.
+# Derived from docker/Dockerfile.r36s-build of manuelpllull/nfsu2-recompiled-r36s (MIT), see THIRD_PARTY.md.
+# Ubuntu 22.04: GCC 11 and glibc 2.35, compatible with ArkOS (as in the NFSU2 port).
+# Also has native gcc and SDL2 for the desktop development host (scripts/build_host.sh).
+# On an x86-64 host the aarch64 cross-compiler is installed; on an arm64 host the native GCC is already aarch64
+# and gets the aarch64-linux-gnu-* names the scripts use.
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
+RUN set -e; \
+    if [ "$(dpkg --print-architecture)" = "arm64" ]; then TC="gcc g++ binutils"; \
+    else TC="gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu"; fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends $TC python3 python3-pip git ca-certificates unshield \
+      gcc g++ make pkg-config libsdl2-dev libsdl2-ttf-dev zlib1g-dev gdb; \
+    for t in gcc g++ nm strip objdump readelf; do \
+      command -v aarch64-linux-gnu-$t >/dev/null || ln -s "$(command -v $t)" /usr/local/bin/aarch64-linux-gnu-$t; \
+    done; \
+    aarch64-linux-gnu-gcc --version | head -1; \
+    rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir "capstone>=5.0,<6" pefile
+# arm64 sysroot for linking the R36S build (scripts/build_host.sh r36s): headers and shared libraries of SDL2,
+# SDL2_ttf, EGL, GLES2 and zlib from Ubuntu's arm64 packages, only extracted into /opt/sysroot-arm64 (not installed,
+# so they do not clash with the x86-64 ones). On the device the system's own libraries are used.
+RUN set -e; \
+    if [ "$(dpkg --print-architecture)" != "arm64" ]; then \
+      dpkg --add-architecture arm64; \
+      sed -i 's|^deb http|deb [arch=amd64] http|' /etc/apt/sources.list; \
+      for s in jammy jammy-updates jammy-security; do \
+        echo "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $s main universe" >> /etc/apt/sources.list.d/arm64.list; \
+      done; \
+    fi; \
+    apt-get update; \
+    mkdir -p /tmp/debs /opt/sysroot-arm64; cd /tmp/debs; \
+    apt-get download libsdl2-dev:arm64 libsdl2-2.0-0:arm64 libsdl2-ttf-dev:arm64 libsdl2-ttf-2.0-0:arm64 \
+      libegl-dev:arm64 libegl1:arm64 libgles-dev:arm64 libgles2:arm64 libglvnd0:arm64 libgl-dev:arm64 \
+      zlib1g-dev:arm64 zlib1g:arm64; \
+    for d in *.deb; do dpkg-deb -x "$d" /opt/sysroot-arm64; done; \
+    cd /; rm -rf /tmp/debs /var/lib/apt/lists/*
+WORKDIR /work

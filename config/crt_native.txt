@@ -1,0 +1,77 @@
+# MSVC 7.1 CRT functions replaced by native implementations (see docs/CRT.md).
+# run_lift.py emits a stub for each one that calls the override the runtime registers.
+# Identified in the code of pun.exe v1.00; names with ? are guesses still to be confirmed.
+# va        name                       note
+0x005da370 _CIacos
+0x005da43c _ftol2                     hot spot: 664 calling functions
+0x005da4e2 __security_check_cookie    1010 callers; native = no check
+0x005da9c0 ceil
+0x005daadd sprintf                    629 callers
+0x005dac15 atexit
+0x005dac30 floor
+0x005dad60 strstr
+0x005dade6 rand
+0x005dae08 __ehvec_ctor
+0x005daec8 __ehvec_dtor
+0x005daf30 strncpy
+0x005db060 _CIasin
+0x005db187 fopen
+0x005db1e6 fclose
+0x005db320 fread
+0x005db473 fwrite
+0x005db530 qsort
+0x005db7c0 strrchr
+0x005db800 strchr
+0x005db8c0 strncat
+0x005db9f5 _purecall                  79 vtable slots (reached from data)
+0x005dbad1 toupper
+0x005dbaf3 free
+0x005dbc0b malloc
+0x005dbc1d atol
+0x005dbca5 atoi
+0x005dbcb0 _chkstk                    eax register = size, special convention
+0x005dbcfa _CIpow?                    guess: two-argument x87 dispatcher (table 0x679910)
+0x005dbd22 _findclose
+0x005dbda6 _findfirst
+0x005dbe83 _findnext
+0x005dbf5b remove
+0x005dbf85 _filelength
+0x005dc059 _fseek_nolock              used by the standard C++ library
+0x005dc0e8 fseek
+0x005dc127 _unlock_file (funclet)     SEH funclet of fseek, called by std C++ code
+0x005dc293 ftell
+0x005dc45b exit
+0x005dc49b _isnan
+0x005dc568 longjmp                    needs runtime support for setjmp/longjmp
+0x005dc7a0 strtol
+0x005dc7b7 atof
+0x005dcb30 _setjmp3                   VC20 signature, see longjmp
+0x005dcbab _strdate                   thunk 0x5252b0 (jmp into the block)
+0x005dcc1b vsprintf
+0x005dcc80 _allmul                    stdcall, ret 0x10
+0x005dccb4 isdigit
+0x005dccee isspace
+0x005dcdc0 pow
+0x005dd0c7 _lock_file                 used by the standard C++ library linked into the game
+0x005dd2cb fflush
+0x005dd324 printf
+0x005dd43a _errno
+0x005dd6dd _aligned_offset_malloc
+0x005dd758 _aligned_free               thunk 0x5584f0
+0x005dd76d _aligned_malloc             thunk 0x5584e0
+0x005dd780 _vsnprintf
+0x005dd7e0 strncmp                    thunk 0x559950
+0x005dd819 _snprintf
+0x005dd88f calloc
+0x005dd973 time
+0x005dd9ac strtod
+0x005ddb49 tolower
+0x005de412 __report_gsfailure?        guess: called when the cookie check fails
+0x005de55c _SEH_prolog                compiler helper, sets up the frame
+0x005de597 _SEH_epilog                compiler helper
+0x005deeb9 __CxxFrameHandler          the game throws no C++ exceptions: stub
+0x005def81 _getptd                    used by the standard C++ library
+0x005df740 _flsbuf                    used by the inline putc macros
+0x005df8e7 _output                    called directly by the standard C++ library
+0x005e934e _stricmp                   262 callers
+0x005e93b7 _strnicmp

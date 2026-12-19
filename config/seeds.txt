@@ -1,0 +1,3 @@
+# Addresses to use as catalog starting points, besides vtables and RTTI.
+# va        description
+0x004de940  WinMain: called only from the CRT startup in the encrypted block (identification to be confirmed)

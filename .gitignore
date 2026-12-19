@@ -1,0 +1,23 @@
+# Game data and derived output: NEVER in the repo (see plan.md, Rules)
+/work/
+/gen/
+/build/
+*.exe
+*.EXE
+*.dll
+*.DLL
+*.bik
+*.BIK
+*.vpp
+*.VPP
+*.iso
+*.bin
+*.cue
+*.mdf
+*.mds
+*.dmp
+
+# Ambiente locale
+/.venv/
+__pycache__/
+*.pyc

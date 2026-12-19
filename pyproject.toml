@@ -1,0 +1,13 @@
+[project]
+name = "the-punisher-r36s"
+version = "0.0.0"
+description = "Tooling for the static recompilation of The Punisher (2005) for R36S"
+requires-python = ">=3.10"
+dependencies = [
+    "capstone>=5,<6",
+    "pefile",
+    "pycdlib>=1.22.0",
+]
+
+[tool.uv]
+package = false
